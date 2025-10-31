@@ -1,0 +1,328 @@
+The following is a digest of the repository "TaskManager.Api".
+This digest is designed to be easily parsed by Large Language Models.
+
+--- SUMMARY ---
+Repository: TaskManager.Api
+Files Analyzed: 10
+Total Text Size: 6.12 KB
+Estimated Tokens (text only): ~1,562
+
+--- DIRECTORY STRUCTURE ---
+TaskManager.Api/
+├── Controllers/
+│   └── TaskController.cs
+├── Models/
+│   └── TaskItem.cs
+├── Properties/
+│   └── launchSettings.json
+├── Services/
+│   ├── InMemoryTaskService.cs
+│   └── ITaskService.cs
+├── appsettings.Development.json
+├── appsettings.json
+├── Program.cs
+├── TaskManager.Api.http
+└── WeatherForecast.cs
+
+
+--- FILE CONTENTS ---
+============================================================
+FILE: Controllers/TaskController.cs
+============================================================
+using Microsoft.AspNetCore.Mvc;
+using TaskManager.Api.Models;
+using TaskManager.Api.Services;
+
+namespace TaskManager.Api.Controllers
+{
+    [ApiController]
+    [Route("api/tasks")]
+    public class TasksController : ControllerBase
+    {
+        private readonly ITaskService _taskService;
+
+        public TasksController(ITaskService taskService)
+        {
+            _taskService = taskService;
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> GetTasks()
+        {
+            var tasks = await _taskService.GetTasksAsync();
+            return Ok(tasks);
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> AddTask([FromBody] TaskItem task)
+        {
+            if (string.IsNullOrWhiteSpace(task.Description))
+            {
+                return BadRequest("Description is Required.");
+            }
+
+            var newTask = await _taskService.AddTaskAsync(task);
+
+            return CreatedAtAction(nameof(GetTasks), new { id = newTask.Id }, newTask);
+        }
+
+        [HttpPut("{id}")]
+        public async Task<IActionResult> UpdateTask(Guid id, [FromBody] TaskItem task)
+        {
+            if (id != task.Id)
+            {
+                return BadRequest("Task ID Mismatch");
+            }
+
+            var success = await _taskService.UpdateTaskAsync(id, task);
+
+            if (!success)
+            {
+                return NotFound();
+            }
+
+            return NoContent();
+        }
+
+        [HttpDelete("{id}")]
+        public async Task<IActionResult> DeleteTask(Guid id)
+        {
+            var success = await _taskService.DeleteTaskAsync(id);
+
+            if (!success)
+            {
+                return NotFound();
+            }
+            return NoContent();
+        }
+    }
+}
+
+
+============================================================
+FILE: Models/TaskItem.cs
+============================================================
+// In Models/TaskItem.cs
+namespace TaskManager.Api.Models
+{
+    public class TaskItem
+    {
+        public Guid Id { get; set; }
+        public string Description { get; set; } = string.Empty;
+        public bool IsCompleted { get; set; }
+    }
+}
+
+
+============================================================
+FILE: Properties/launchSettings.json
+============================================================
+﻿{
+  "$schema": "http://json.schemastore.org/launchsettings.json",
+  "iisSettings": {
+    "windowsAuthentication": false,
+    "anonymousAuthentication": true,
+    "iisExpress": {
+      "applicationUrl": "http://localhost:35604",
+      "sslPort": 44333
+    }
+  },
+  "profiles": {
+    "http": {
+      "commandName": "Project",
+      "dotnetRunMessages": true,
+      "launchBrowser": true,
+      "launchUrl": "swagger",
+      "applicationUrl": "http://localhost:5226",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      }
+    },
+    "https": {
+      "commandName": "Project",
+      "dotnetRunMessages": true,
+      "launchBrowser": true,
+      "launchUrl": "swagger",
+      "applicationUrl": "https://localhost:7294;http://localhost:5226",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      }
+    },
+    "IIS Express": {
+      "commandName": "IISExpress",
+      "launchBrowser": true,
+      "launchUrl": "swagger",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      }
+    }
+  }
+}
+
+
+============================================================
+FILE: Services/InMemoryTaskService.cs
+============================================================
+using System.Collections.Concurrent;
+using TaskManager.Api.Models;
+
+namespace TaskManager.Api.Services
+{
+    public class InMemoryTaskService : ITaskService
+    {
+        private readonly ConcurrentDictionary<Guid, TaskItem> _tasks = new();
+
+        public Task<IEnumerable<TaskItem>> GetTasksAsync()
+        {
+            return Task.FromResult(_tasks.Values.AsEnumerable());
+        }
+
+        public Task<TaskItem> AddTaskAsync(TaskItem newTask)
+        {
+            newTask.Id = Guid.NewGuid();
+            _tasks[newTask.Id] = newTask;
+            return Task.FromResult(newTask);
+        }
+
+        public Task<bool> DeleteTaskAsync(Guid id)
+        {
+            return Task.FromResult(_tasks.TryRemove(id, out _));
+        }
+
+        public Task<TaskItem> GetTaskByIdAsync(Guid id)
+        {
+            _tasks.TryGetValue(id, out var task);
+
+            return Task.FromResult(task);
+        }
+
+        public Task<bool> UpdateTaskAsync(Guid id, TaskItem taskToUpdate)
+        {
+            if (!_tasks.ContainsKey(id))
+            {
+                return Task.FromResult(false);
+            }
+
+            taskToUpdate.Id = id;
+            _tasks[id] = taskToUpdate;
+            return Task.FromResult(true);
+        }
+    }
+}
+
+
+============================================================
+FILE: Services/ITaskService.cs
+============================================================
+using TaskManager.Api.Models;
+
+namespace TaskManager.Api.Services
+{
+    public interface ITaskService
+    {
+        Task<IEnumerable<TaskItem>> GetTasksAsync();
+        Task<TaskItem> GetTaskByIdAsync(Guid id);
+        Task<TaskItem> AddTaskAsync(TaskItem newTask);
+        Task<bool> UpdateTaskAsync(Guid id, TaskItem taskToUpdate);
+        Task<bool> DeleteTaskAsync(Guid id);
+    }
+}
+
+
+============================================================
+FILE: appsettings.Development.json
+============================================================
+{
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning"
+    }
+  }
+}
+
+
+============================================================
+FILE: appsettings.json
+============================================================
+{
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning"
+    }
+  },
+  "AllowedHosts": "*"
+}
+
+
+============================================================
+FILE: Program.cs
+============================================================
+using TaskManager.Api.Services;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddSingleton<ITaskService, InMemoryTaskService>();
+
+builder.Services.AddControllers();
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen();
+
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy(
+        "AllowFrontendApp",
+        policy =>
+        {
+            policy
+                .WithOrigins("http://localhost:5173", "https://localhost:5173")
+                .AllowAnyHeader()
+                .AllowAnyMethod();
+        }
+    );
+});
+
+var app = builder.Build();
+
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
+
+app.UseCors("AllowFrontendApp");
+
+app.UseHttpsRedirection();
+
+app.MapControllers();
+
+app.Run();
+
+
+============================================================
+FILE: TaskManager.Api.http
+============================================================
+@TaskManager.Api_HostAddress = http://localhost:5226
+
+GET {{TaskManager.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
+
+
+============================================================
+FILE: WeatherForecast.cs
+============================================================
+namespace TaskManager.Api;
+
+public class WeatherForecast
+{
+    public DateOnly Date { get; set; }
+
+    public int TemperatureC { get; set; }
+
+    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
+
+    public string? Summary { get; set; }
+}
